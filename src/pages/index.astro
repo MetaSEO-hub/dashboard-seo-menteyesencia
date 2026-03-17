@@ -1,0 +1,619 @@
+---
+import { defaultDateRange } from '../lib/dates';
+const { start, end } = defaultDateRange();
+---
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard SEO — Mente y Esencia</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3352;
+      --accent: #7c6af7;
+      --accent2: #4fd1c5;
+      --green: #48bb78;
+      --red: #fc8181;
+      --text: #e2e8f0;
+      --muted: #7a86a1;
+      --radius: 12px;
+    }
+
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; color: var(--accent); }
+    header span { font-size: .8rem; color: var(--muted); }
+
+    .controls { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+    .controls label { font-size: .85rem; color: var(--muted); }
+    .controls input[type="date"] {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text); padding: .4rem .75rem; border-radius: 8px; font-size: .85rem;
+    }
+    .controls input[type="date"]:focus { outline: 2px solid var(--accent); }
+
+    .btn {
+      background: var(--accent); color: #fff; border: none;
+      padding: .45rem 1.25rem; border-radius: 8px; font-size: .85rem;
+      font-weight: 600; cursor: pointer; transition: opacity .2s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-preset {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); padding: .35rem .75rem; border-radius: 8px;
+      font-size: .8rem; cursor: pointer; transition: all .2s;
+    }
+    .btn-preset:hover, .btn-preset.active { border-color: var(--accent); color: var(--accent); }
+
+    main { padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+
+    #loading { display: none; text-align: center; padding: 2rem; color: var(--muted); font-size: .9rem; }
+    #error-msg {
+      display: none; background: #3d1515; border: 1px solid var(--red);
+      color: var(--red); padding: 1rem 1.5rem; border-radius: var(--radius);
+      margin-bottom: 1.5rem; font-size: .9rem;
+    }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1rem; }
+    .kpi-card .label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: .4rem; }
+    .kpi-card .value { font-size: 1.7rem; font-weight: 700; line-height: 1; }
+    .kpi-card .delta { font-size: .78rem; margin-top: .4rem; }
+    .delta.up { color: var(--green); }
+    .delta.down { color: var(--red); }
+    .delta.neutral { color: var(--muted); }
+
+    .section { margin-bottom: 1.5rem; }
+    .section-title {
+      font-size: .8rem; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .08em;
+      margin-bottom: .75rem; display: flex; align-items: center; gap: .5rem;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+
+    .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+    .chart-card h3 { font-size: .85rem; font-weight: 600; color: var(--muted); margin-bottom: 1rem; }
+    .chart-wrap { position: relative; height: 220px; }
+
+    .table-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 900px) { .table-grid { grid-template-columns: 1fr; } }
+
+    .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .table-card h3 { font-size: .85rem; font-weight: 600; color: var(--muted); padding: 1rem 1.25rem .75rem; border-bottom: 1px solid var(--border); }
+
+    table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    thead th {
+      background: var(--surface2); color: var(--muted); font-weight: 600;
+      text-align: left; padding: .5rem .75rem; font-size: .72rem;
+      text-transform: uppercase; letter-spacing: .05em;
+    }
+    tbody tr { border-top: 1px solid var(--border); }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: .55rem .75rem; color: var(--text); }
+    tbody td.mono { font-variant-numeric: tabular-nums; text-align: right; }
+    .td-url { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .comparison-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+
+    .cmp-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem 1.25rem 1rem;
+      border-top: 3px solid var(--c, var(--accent));
+      display: flex; flex-direction: column; gap: .75rem;
+    }
+    .cmp-header { display: flex; justify-content: space-between; align-items: flex-start; }
+    .cmp-label { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+    .cmp-badge {
+      font-size: .72rem; font-weight: 700; padding: .2rem .5rem;
+      border-radius: 20px; white-space: nowrap;
+    }
+    .cmp-badge.up   { background: #1a3a2a; color: var(--green); }
+    .cmp-badge.down { background: #3a1a1a; color: var(--red); }
+    .cmp-badge.neutral { background: var(--surface2); color: var(--muted); }
+
+    .cmp-main { font-size: 2rem; font-weight: 700; line-height: 1; color: var(--c, var(--text)); }
+
+    .cmp-bars { display: flex; flex-direction: column; gap: .35rem; }
+    .cmp-bar-row { display: flex; align-items: center; gap: .5rem; font-size: .72rem; }
+    .cmp-bar-label { width: 52px; color: var(--muted); flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cmp-bar-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+    .cmp-bar-fill { height: 100%; border-radius: 3px; transition: width .5s ease; }
+    .cmp-bar-fill.curr { background: var(--c, var(--accent)); }
+    .cmp-bar-fill.prev { background: var(--muted); opacity: .5; }
+    .cmp-bar-num { width: 38px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+
+    .trend-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-top: 1rem; }
+    .trend-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+    .trend-header h3 { font-size: .85rem; font-weight: 600; color: var(--muted); }
+    .trend-tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .trend-tab {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); padding: .3rem .75rem; border-radius: 6px;
+      font-size: .78rem; cursor: pointer; transition: all .15s;
+    }
+    .trend-tab.active, .trend-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .trend-legend { display: flex; gap: 1.25rem; font-size: .75rem; color: var(--muted); }
+    .trend-legend span { display: flex; align-items: center; gap: .4rem; }
+    .trend-legend i { display: inline-block; width: 20px; height: 2px; border-radius: 2px; }
+    .trend-legend i.dashed { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px); }
+    .trend-wrap { position: relative; height: 240px; }
+
+    .channel-wrap { display: flex; flex-direction: column; gap: 1rem; height: 100%; }
+    .channel-donut-wrap { position: relative; height: 180px; }
+    .channel-legend { display: flex; flex-direction: column; gap: .4rem; }
+    .ch-leg-row { display: flex; align-items: center; gap: .6rem; font-size: .78rem; }
+    .ch-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .ch-leg-name { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ch-leg-pct { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .75rem; }
+    .ch-leg-val { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Dashboard SEO</h1>
+    <span>Mente y Esencia — menteyesencia.com</span>
+  </div>
+  <div class="controls">
+    <button class="btn-preset" data-days="7">7d</button>
+    <button class="btn-preset active" data-days="28">28d</button>
+    <button class="btn-preset" data-days="90">90d</button>
+    <label>Desde <input type="date" id="startDate" value={start} /></label>
+    <label>Hasta <input type="date" id="endDate" value={end} /></label>
+    <button class="btn" id="applyBtn">Aplicar</button>
+  </div>
+</header>
+
+<main>
+  <div id="loading">⏳ Cargando datos...</div>
+  <div id="error-msg"></div>
+
+  <div class="section">
+    <div class="section-title">Resumen del periodo</div>
+    <div class="kpi-grid" id="kpi-grid"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Tendencia GSC</div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Clicks e Impresiones por fecha</h3>
+        <div class="chart-wrap"><canvas id="gscClicksChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>CTR y Posición media</h3>
+        <div class="chart-wrap"><canvas id="gscCtrChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Tendencia GA4</div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>Sesiones y Usuarios por fecha</h3>
+        <div class="chart-wrap"><canvas id="ga4SessionsChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Sesiones por canal</h3>
+        <div style="height:auto; min-height:220px;">
+          <div class="channel-wrap">
+            <div class="channel-donut-wrap"><canvas id="channelDonut"></canvas></div>
+            <div class="channel-legend" id="channelLegend"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Top 10 Queries y Páginas</div>
+    <div class="table-grid">
+      <div class="table-card">
+        <h3>Top Queries (por Clicks)</h3>
+        <table>
+          <thead><tr><th>#</th><th>Query</th><th>Clicks</th><th>Imp.</th><th>CTR</th><th>Pos.</th></tr></thead>
+          <tbody id="queriesTable"></tbody>
+        </table>
+      </div>
+      <div class="table-card">
+        <h3>Top Páginas (por Clicks)</h3>
+        <table>
+          <thead><tr><th>#</th><th>URL</th><th>Clicks</th><th>Imp.</th><th>CTR</th><th>Pos.</th></tr></thead>
+          <tbody id="pagesTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Comparativa vs periodo anterior</div>
+    <div class="comparison-grid" id="comparisonGrid"></div>
+    <div class="trend-card">
+      <div class="trend-header">
+        <h3>Tendencia: periodo actual vs periodo anterior</h3>
+        <div class="trend-tabs">
+          <button class="trend-tab active" data-metric="clicks">Clicks</button>
+          <button class="trend-tab" data-metric="impressions">Impresiones</button>
+          <button class="trend-tab" data-metric="sessions">Sesiones</button>
+          <button class="trend-tab" data-metric="users">Usuarios</button>
+        </div>
+        <div class="trend-legend">
+          <span><i style="background:#7c6af7;height:2px;display:inline-block;width:20px;border-radius:2px"></i> Actual</span>
+          <span><i style="background:#7c6af7;opacity:.45;height:2px;display:inline-block;width:20px;border-radius:2px;border-top:2px dashed #7c6af7;background:none"></i> Anterior</span>
+        </div>
+      </div>
+      <div class="trend-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let gscClicksChart, gscCtrChart, ga4SessionsChart, channelDonutChart, trendChart;
+  let _trendData = null;
+  let _activeTrendMetric = 'clicks';
+
+  const CHANNEL_COLORS = [
+    '#7c6af7', '#4fd1c5', '#f6ad55', '#fc8181',
+    '#48bb78', '#63b3ed', '#ed64a6', '#b794f4', '#fbd38d', '#9ae6b4',
+  ];
+
+  const BASE_SCALES = {
+    x: { ticks: { color: '#7a86a1', maxRotation: 0, font: { size: 10 }, maxTicksLimit: 8 }, grid: { color: '#2e3352' } },
+    y: { ticks: { color: '#7a86a1', font: { size: 10 } }, grid: { color: '#2e3352' } },
+  };
+
+  const BASE_OPTS = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { labels: { color: '#7a86a1', boxWidth: 12, font: { size: 11 } } } },
+    scales: BASE_SCALES,
+  };
+
+  function fmt(n, type) {
+    if (type === 'pct') return (n * 100).toFixed(1) + '%';
+    if (type === 'pos') return Number(n).toFixed(1);
+    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+    if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
+    return String(Math.round(n));
+  }
+
+  function renderKpis(gsc, ga4, cmp) {
+    const { current: c, previous: p } = cmp;
+    const metrics = [
+      { label: 'Clicks', value: fmt(gsc.clicks), curr: c.clicks, prev: p.clicks, color: '#7c6af7' },
+      { label: 'Impresiones', value: fmt(gsc.impressions), curr: c.impressions, prev: p.impressions, color: '#4fd1c5' },
+      { label: 'CTR', value: fmt(gsc.ctr, 'pct'), curr: c.ctr, prev: p.ctr, color: '#f6ad55' },
+      { label: 'Posición media', value: fmt(gsc.position, 'pos'), curr: -c.position, prev: -p.position, color: '#fc8181' },
+      { label: 'Sesiones', value: fmt(ga4.sessions), curr: c.sessions, prev: p.sessions, color: '#48bb78' },
+      { label: 'Usuarios', value: fmt(ga4.users), curr: c.users, prev: p.users, color: '#63b3ed' },
+      { label: 'Conversiones', value: fmt(ga4.conversions), curr: c.conversions, prev: p.conversions, color: '#ed64a6' },
+    ];
+
+    document.getElementById('kpi-grid').innerHTML = metrics.map(m => {
+      const pct = m.prev ? ((m.curr - m.prev) / Math.abs(m.prev)) * 100 : 0;
+      const cls = pct > 0.5 ? 'up' : pct < -0.5 ? 'down' : 'neutral';
+      const sign = pct > 0 ? '▲' : pct < 0 ? '▼' : '—';
+      const deltaHtml = m.prev
+        ? `<div class="delta ${cls}">${sign} ${Math.abs(pct).toFixed(1)}% vs anterior</div>`
+        : '';
+      return `<div class="kpi-card">
+        <div class="label">${m.label}</div>
+        <div class="value" style="color:${m.color}">${m.value}</div>
+        ${deltaHtml}
+      </div>`;
+    }).join('');
+  }
+
+  function renderGscCharts(byDate) {
+    const labels = byDate.map(r => r.date.slice(5));
+    if (gscClicksChart) gscClicksChart.destroy();
+    gscClicksChart = new Chart(document.getElementById('gscClicksChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Clicks', data: byDate.map(r => r.clicks), borderColor: '#7c6af7', backgroundColor: '#7c6af720', tension: .4, fill: true, yAxisID: 'y' },
+          { label: 'Impresiones', data: byDate.map(r => r.impressions), borderColor: '#4fd1c5', tension: .4, yAxisID: 'y1' },
+        ],
+      },
+      options: { ...BASE_OPTS, scales: { x: BASE_SCALES.x, y: { ...BASE_SCALES.y, position: 'left' }, y1: { ticks: { color: '#7a86a1', font: { size: 10 } }, grid: { display: false }, position: 'right' } } },
+    });
+
+    if (gscCtrChart) gscCtrChart.destroy();
+    gscCtrChart = new Chart(document.getElementById('gscCtrChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'CTR (%)', data: byDate.map(r => +(r.ctr * 100).toFixed(2)), borderColor: '#f6ad55', backgroundColor: '#f6ad5520', tension: .4, fill: true, yAxisID: 'y' },
+          { label: 'Posición', data: byDate.map(r => +r.position.toFixed(1)), borderColor: '#fc8181', tension: .4, yAxisID: 'y1' },
+        ],
+      },
+      options: { ...BASE_OPTS, scales: { x: BASE_SCALES.x, y: { ...BASE_SCALES.y, position: 'left' }, y1: { ticks: { color: '#7a86a1', font: { size: 10 } }, grid: { display: false }, position: 'right', reverse: true } } },
+    });
+  }
+
+  function renderGa4Charts(byDate, byChannel) {
+    if (ga4SessionsChart) ga4SessionsChart.destroy();
+    ga4SessionsChart = new Chart(document.getElementById('ga4SessionsChart'), {
+      type: 'line',
+      data: {
+        labels: byDate.map(r => r.date.slice(5)),
+        datasets: [
+          { label: 'Sesiones', data: byDate.map(r => r.sessions), borderColor: '#48bb78', backgroundColor: '#48bb7820', tension: .4, fill: true },
+          { label: 'Usuarios', data: byDate.map(r => r.users), borderColor: '#63b3ed', tension: .4 },
+        ],
+      },
+      options: BASE_OPTS,
+    });
+
+    const totalS = byChannel.reduce((s, c) => s + c.sessions, 0) || 1;
+    const colors = byChannel.map((_, i) => CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
+
+    if (channelDonutChart) channelDonutChart.destroy();
+    channelDonutChart = new Chart(document.getElementById('channelDonut'), {
+      type: 'doughnut',
+      data: {
+        labels: byChannel.map(c => c.channel),
+        datasets: [{
+          data: byChannel.map(c => c.sessions),
+          backgroundColor: colors,
+          borderColor: '#1a1d27',
+          borderWidth: 2,
+          hoverOffset: 6,
+        }],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const pct = ((ctx.parsed / totalS) * 100).toFixed(1);
+                return ` ${ctx.label}: ${fmt(ctx.parsed)} (${pct}%)`;
+              },
+            },
+          },
+        },
+      },
+    });
+
+    document.getElementById('channelLegend').innerHTML = byChannel.map((ch, i) => {
+      const pct = ((ch.sessions / totalS) * 100).toFixed(1);
+      return `<div class="ch-leg-row">
+        <div class="ch-dot" style="background:${colors[i]}"></div>
+        <div class="ch-leg-name" title="${ch.channel}">${ch.channel}</div>
+        <div class="ch-leg-pct">${pct}%</div>
+        <div class="ch-leg-val">${fmt(ch.sessions)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderTables(queries, pages) {
+    document.getElementById('queriesTable').innerHTML = queries.map((r, i) => `
+      <tr>
+        <td class="mono">${i + 1}</td><td>${r.query}</td>
+        <td class="mono">${fmt(r.clicks)}</td><td class="mono">${fmt(r.impressions)}</td>
+        <td class="mono">${fmt(r.ctr, 'pct')}</td><td class="mono">${fmt(r.position, 'pos')}</td>
+      </tr>`).join('');
+
+    document.getElementById('pagesTable').innerHTML = pages.map((r, i) => {
+      const path = r.page.replace(/^https?:\/\/[^/]+/, '') || '/';
+      return `<tr>
+        <td class="mono">${i + 1}</td>
+        <td class="td-url" title="${r.page}">${path}</td>
+        <td class="mono">${fmt(r.clicks)}</td><td class="mono">${fmt(r.impressions)}</td>
+        <td class="mono">${fmt(r.ctr, 'pct')}</td><td class="mono">${fmt(r.position, 'pos')}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderTrendChart(trend, metric) {
+    const metricLabels = { clicks: 'Clicks', impressions: 'Impresiones', sessions: 'Sesiones', users: 'Usuarios' };
+    const isGsc = metric === 'clicks' || metric === 'impressions';
+    const currData = isGsc ? trend.currGsc : trend.currGa4;
+    const prevData = isGsc ? trend.prevGsc : trend.prevGa4;
+    const labels = currData.map((_, i) => `Día ${i + 1}`);
+
+    if (trendChart) trendChart.destroy();
+    trendChart = new Chart(document.getElementById('trendChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: `${metricLabels[metric]} (actual)`,
+            data: currData.map(r => r[metric] ?? 0),
+            borderColor: '#7c6af7',
+            backgroundColor: '#7c6af715',
+            borderWidth: 2.5,
+            tension: .4,
+            fill: true,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+          },
+          {
+            label: `${metricLabels[metric]} (anterior)`,
+            data: prevData.map(r => r[metric] ?? 0),
+            borderColor: '#7c6af7',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            borderDash: [6, 4],
+            tension: .4,
+            fill: false,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            borderDashOffset: 0,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { labels: { color: '#7a86a1', boxWidth: 14, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}`,
+            },
+          },
+        },
+        scales: {
+          x: { ticks: { color: '#7a86a1', font: { size: 10 }, maxTicksLimit: 10 }, grid: { color: '#2e3352' } },
+          y: { ticks: { color: '#7a86a1', font: { size: 10 } }, grid: { color: '#2e3352' }, beginAtZero: true },
+        },
+      },
+    });
+  }
+
+  function renderComparison(cmp) {
+    const { current: c, previous: p, prevStart, prevEnd } = cmp;
+    const s = document.getElementById('startDate').value;
+    const e = document.getElementById('endDate').value;
+    const metrics = [
+      { label: 'Clicks',       key: 'clicks',      f: v => fmt(v),        color: '#7c6af7' },
+      { label: 'Impresiones',  key: 'impressions', f: v => fmt(v),        color: '#4fd1c5' },
+      { label: 'CTR',          key: 'ctr',         f: v => fmt(v, 'pct'), color: '#f6ad55' },
+      { label: 'Posición',     key: 'position',    f: v => fmt(v, 'pos'), color: '#fc8181', invert: true },
+      { label: 'Sesiones',     key: 'sessions',    f: v => fmt(v),        color: '#48bb78' },
+      { label: 'Usuarios',     key: 'users',       f: v => fmt(v),        color: '#63b3ed' },
+      { label: 'Conversiones', key: 'conversions', f: v => fmt(v),        color: '#ed64a6' },
+    ];
+
+    // Shorten a date range label to "dd/mm – dd/mm"
+    const shortRange = (a, b) => {
+      const d = s => s.slice(5).split('-').reverse().join('/');
+      return `${d(a)} – ${d(b)}`;
+    };
+
+    document.getElementById('comparisonGrid').innerHTML = metrics.map(m => {
+      const cv = c[m.key] ?? 0, pv = p[m.key] ?? 0;
+      const pct = pv ? ((cv - pv) / Math.abs(pv)) * 100 : 0;
+      const better = m.invert ? pct < 0 : pct > 0;
+      const cls = Math.abs(pct) < 0.5 ? 'neutral' : better ? 'up' : 'down';
+      const sign = pct > 0 ? '▲ +' : pct < 0 ? '▼ ' : '';
+      const maxV = Math.max(cv, pv, 0.0001);
+      const currW = (cv / maxV * 100).toFixed(1);
+      const prevW = (pv / maxV * 100).toFixed(1);
+
+      return `<div class="cmp-card" style="--c:${m.color}">
+        <div class="cmp-header">
+          <div class="cmp-label">${m.label}</div>
+          <div class="cmp-badge ${cls}">${sign}${Math.abs(pct).toFixed(1)}%</div>
+        </div>
+        <div class="cmp-main">${m.f(cv)}</div>
+        <div class="cmp-bars">
+          <div class="cmp-bar-row">
+            <div class="cmp-bar-label" title="${shortRange(s, e)}">${shortRange(s, e)}</div>
+            <div class="cmp-bar-track"><div class="cmp-bar-fill curr" style="width:${currW}%"></div></div>
+            <div class="cmp-bar-num">${m.f(cv)}</div>
+          </div>
+          <div class="cmp-bar-row">
+            <div class="cmp-bar-label" title="${shortRange(prevStart, prevEnd)}">${shortRange(prevStart, prevEnd)}</div>
+            <div class="cmp-bar-track"><div class="cmp-bar-fill prev" style="width:${prevW}%"></div></div>
+            <div class="cmp-bar-num">${m.f(pv)}</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadData() {
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    if (!startDate || !endDate) return;
+
+    const loading = document.getElementById('loading');
+    const errorEl = document.getElementById('error-msg');
+    const applyBtn = document.getElementById('applyBtn');
+
+    loading.style.display = 'block';
+    errorEl.style.display = 'none';
+    applyBtn.disabled = true;
+
+    try {
+      const qs = `?startDate=${startDate}&endDate=${endDate}`;
+      const [gsc, ga4, cmp] = await Promise.all([
+        fetch(`/api/gsc${qs}`).then(r => r.json()),
+        fetch(`/api/ga4${qs}`).then(r => r.json()),
+        fetch(`/api/comparison${qs}`).then(r => r.json()),
+      ]);
+      if (gsc.error) throw new Error('GSC: ' + gsc.error);
+      if (ga4.error) throw new Error('GA4: ' + ga4.error);
+      if (cmp.error) throw new Error('Comparativa: ' + cmp.error);
+
+      renderKpis(gsc.summary, ga4.summary, cmp);
+      renderGscCharts(gsc.byDate);
+      renderGa4Charts(ga4.byDate, ga4.byChannel);
+      renderTables(gsc.queries, gsc.pages);
+      renderComparison(cmp);
+      _trendData = cmp.trend;
+      renderTrendChart(_trendData, _activeTrendMetric);
+    } catch (err) {
+      errorEl.textContent = 'Error cargando datos: ' + err.message;
+      errorEl.style.display = 'block';
+    } finally {
+      loading.style.display = 'none';
+      applyBtn.disabled = false;
+    }
+  }
+
+  function setPreset(days) {
+    const end = new Date();
+    end.setDate(end.getDate() - 3);
+    const start = new Date(end);
+    start.setDate(start.getDate() - (days - 1));
+    document.getElementById('startDate').value = start.toISOString().split('T')[0];
+    document.getElementById('endDate').value = end.toISOString().split('T')[0];
+    document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
+    document.querySelector(`[data-days="${days}"]`)?.classList.add('active');
+    loadData();
+  }
+
+  document.getElementById('applyBtn').addEventListener('click', loadData);
+  document.querySelectorAll('.btn-preset').forEach(b =>
+    b.addEventListener('click', () => setPreset(Number(b.dataset.days)))
+  );
+  document.querySelectorAll('.trend-tab').forEach(b =>
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.trend-tab').forEach(t => t.classList.remove('active'));
+      b.classList.add('active');
+      _activeTrendMetric = b.dataset.metric;
+      if (_trendData) renderTrendChart(_trendData, _activeTrendMetric);
+    })
+  );
+  loadData();
+</script>
+
+</body>
+</html>
