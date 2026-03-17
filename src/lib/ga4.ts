@@ -2,7 +2,7 @@ import { google } from 'googleapis';
 import { BetaAnalyticsDataClient } from '@google-analytics/data';
 
 function getCredentials() {
-  return JSON.parse(import.meta.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  return JSON.parse(import.meta.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? 'undefined');
 }
 
 export interface Ga4Metrics {
@@ -23,7 +23,7 @@ function buildClient() {
 
 export async function getGa4Summary(startDate: string, endDate: string): Promise<Ga4Metrics> {
   const client = buildClient();
-  const propertyId = import.meta.env.GA4_PROPERTY_ID;
+  const propertyId = import.meta.env.GA4_PROPERTY_ID ?? process.env.GA4_PROPERTY_ID;
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
@@ -45,7 +45,7 @@ export async function getGa4Summary(startDate: string, endDate: string): Promise
 
 export async function getGa4ByDate(startDate: string, endDate: string): Promise<Ga4Row[]> {
   const client = buildClient();
-  const propertyId = import.meta.env.GA4_PROPERTY_ID;
+  const propertyId = import.meta.env.GA4_PROPERTY_ID ?? process.env.GA4_PROPERTY_ID;
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
@@ -74,7 +74,7 @@ export async function getGa4ByDate(startDate: string, endDate: string): Promise<
 
 export async function getGa4ByChannel(startDate: string, endDate: string): Promise<Ga4Row[]> {
   const client = buildClient();
-  const propertyId = import.meta.env.GA4_PROPERTY_ID;
+  const propertyId = import.meta.env.GA4_PROPERTY_ID ?? process.env.GA4_PROPERTY_ID;
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,

@@ -1,7 +1,7 @@
 import { google } from 'googleapis';
 
 function getAuth() {
-  const credentials = JSON.parse(import.meta.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const credentials = JSON.parse(import.meta.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? 'undefined');
   return new google.auth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/webmasters.readonly'],
@@ -24,7 +24,7 @@ export interface GscRow extends GscMetrics {
 export async function getGscSummary(startDate: string, endDate: string): Promise<GscMetrics> {
   const auth = getAuth();
   const sc = google.searchconsole({ version: 'v1', auth });
-  const siteUrl = import.meta.env.GSC_SITE_URL;
+  const siteUrl = import.meta.env.GSC_SITE_URL ?? process.env.GSC_SITE_URL;
 
   const res = await sc.searchanalytics.query({
     siteUrl,
@@ -47,7 +47,7 @@ export async function getGscSummary(startDate: string, endDate: string): Promise
 export async function getGscByDate(startDate: string, endDate: string): Promise<GscRow[]> {
   const auth = getAuth();
   const sc = google.searchconsole({ version: 'v1', auth });
-  const siteUrl = import.meta.env.GSC_SITE_URL;
+  const siteUrl = import.meta.env.GSC_SITE_URL ?? process.env.GSC_SITE_URL;
 
   const res = await sc.searchanalytics.query({
     siteUrl,
@@ -71,7 +71,7 @@ export async function getGscByDate(startDate: string, endDate: string): Promise<
 export async function getTopQueries(startDate: string, endDate: string, limit = 10): Promise<GscRow[]> {
   const auth = getAuth();
   const sc = google.searchconsole({ version: 'v1', auth });
-  const siteUrl = import.meta.env.GSC_SITE_URL;
+  const siteUrl = import.meta.env.GSC_SITE_URL ?? process.env.GSC_SITE_URL;
 
   const res = await sc.searchanalytics.query({
     siteUrl,
@@ -96,7 +96,7 @@ export async function getTopQueries(startDate: string, endDate: string, limit = 
 export async function getTopPages(startDate: string, endDate: string, limit = 10): Promise<GscRow[]> {
   const auth = getAuth();
   const sc = google.searchconsole({ version: 'v1', auth });
-  const siteUrl = import.meta.env.GSC_SITE_URL;
+  const siteUrl = import.meta.env.GSC_SITE_URL ?? process.env.GSC_SITE_URL;
 
   const res = await sc.searchanalytics.query({
     siteUrl,
